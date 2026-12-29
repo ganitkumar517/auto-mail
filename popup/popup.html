@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Mail - AI JD Assistant</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="Auto Mail" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">Auto Mail</h1>
+          <p class="brand-subtitle">JD Screenshot to Gmail</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="gmailStatusBtn" class="pill-btn" type="button" title="Connect or manage Gmail">
+          <span class="status-dot" id="gmailDot"></span>
+          <span id="gmailBtnLabel">Connect Gmail</span>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
+            </path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Alert Banner -->
+    <div id="alertBanner" class="alert hidden" role="alert">
+      <span id="alertText"></span>
+      <button id="alertClose" type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <!-- Step 0: First-Run API & OAuth Setup -->
+    <section class="card hidden" id="setupSection">
+      <div class="card-header">
+        <span class="step-badge">&#9881;</span>
+        <h2>Setup Gmail &amp; Gemini APIs</h2>
+      </div>
+      <p class="section-desc">
+        Enter your own Google OAuth 2.0 Client ID for Gmail sending. Gemini AI is pre-configured with a default key
+        (editable below).
+      </p>
+
+      <form id="setupForm" class="form-stack" novalidate>
+        <div class="field-group">
+          <label for="setupOAuthClientId">
+            Google OAuth Client ID (Required)
+            <span class="field-required">Gmail API</span>
+          </label>
+          <input id="setupOAuthClientId" type="text" placeholder="123456789-xxxx.apps.googleusercontent.com" required />
+          <div class="info-box">
+            <div class="info-row">
+              <span><strong>Redirect URI:</strong> <code id="setupRedirectUriCode"></code></span>
+              <button id="copySetupUriBtn" type="button" class="btn btn-ghost btn-xs">Copy</button>
+            </div>
+            <div class="muted-text">In Google Cloud Console, enable <strong>Gmail API</strong> and create a <strong>Web
+                application</strong> OAuth Client ID with this Authorized Redirect URI.</div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="setupApiKey">
+            Gemini API Key
+            <button id="resetSetupGeminiBtn" type="button" class="link-btn">Use Default</button>
+          </label>
+          <div class="input-with-action">
+            <input id="setupApiKey" type="password" placeholder="AIza..." />
+            <button id="toggleSetupKeyBtn" type="button" class="btn btn-ghost btn-sm">Show</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="setupModel">Gemini Model</label>
+          <input id="setupModel" type="text" placeholder="gemini-3-flash" />
+        </div>
+
+        <button id="saveSetupBtn" type="submit" class="btn btn-primary">Save &amp; Continue</button>
+      </form>
+    </section>
+
+    <!-- Step 1: Resume Upload / Stored Card -->
+    <section class="card" id="resumeSection">
+      <div class="card-header">
+        <span class="step-badge">1</span>
+        <h2>Your Resume</h2>
+      </div>
+
+      <!-- Empty Resume Dropzone -->
+      <div id="resumeEmptyState" class="dropzone">
+        <input id="resumeFileInput" type="file" accept=".pdf,.docx,.doc,.txt,.md" hidden />
+        <div class="dropzone-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <polyline points="9 15 12 12 15 15"></polyline>
+          </svg>
+        </div>
+        <p class="dropzone-title">Drop or upload your resume</p>
+        <p class="dropzone-hint">PDF, DOCX, TXT &bull; Stored locally and auto-attached</p>
+        <button id="uploadResumeBtn" type="button" class="btn btn-primary">Upload Resume</button>
+      </div>
+
+      <!-- Stored Resume Summary -->
+      <div id="resumeStoredState" class="resume-card hidden">
+        <div class="resume-meta">
+          <div class="resume-file-icon">PDF</div>
+          <div class="resume-details">
+            <div class="resume-name-row">
+              <strong id="resumeFileName">resume.pdf</strong>
+              <span class="badge-success">Stored</span>
+            </div>
+            <span id="resumeFileMeta" class="muted-text">240 KB</span>
+          </div>
+        </div>
+        <div class="resume-actions">
+          <button id="replaceResumeBtn" type="button" class="btn btn-ghost btn-sm">Replace</button>
+          <button id="removeResumeBtn" type="button" class="btn btn-ghost-danger btn-sm">Remove</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Two Main Buttons (Upload Image & Mark Image) -->
+    <section class="card hidden" id="captureActionsSection">
+      <div class="card-header">
+        <span class="step-badge">2</span>
+        <h2>Add Job Description Screenshot</h2>
+      </div>
+      <p class="section-desc">Upload or drop a JD image, or mark an area on your active tab.</p>
+
+      <input id="jdImageInput" type="file" accept="image/*" hidden />
+
+      <div class="action-grid">
+        <button id="uploadImageBtn" type="button" class="action-tile">
+          <div class="tile-icon tile-indigo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+          </div>
+          <span class="tile-title">Upload Image</span>
+          <span class="tile-sub">Pick or drop image</span>
+        </button>
+
+        <button id="markImageBtn" type="button" class="action-tile">
+          <div class="tile-icon tile-cyan">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2v4M6 18v4M2 6h4M18 6h4M6 6h12v12H6z"></path>
+            </svg>
+          </div>
+          <span class="tile-title">Mark Image</span>
+          <span class="tile-sub">Capture area on screen</span>
+        </button>
+      </div>
+
+      <div id="capturingNotice" class="capturing-notice hidden">
+        <span class="spinner-sm"></span>
+        <span>Drag on the webpage to select the JD area (press Esc to cancel)...</span>
+      </div>
+    </section>
+
+    <!-- Marked Image Preview & Run Prompt -->
+    <section class="card hidden" id="markedPreviewSection">
+      <div class="card-header">
+        <span class="step-badge">2</span>
+        <h2>Captured Screenshot Ready</h2>
+      </div>
+      <div class="preview-frame">
+        <img id="markedPreviewImg" alt="Captured JD area" />
+      </div>
+      <p id="markedPreviewMeta" class="muted-text center-text"></p>
+      <div class="button-row">
+        <button id="runCaptureBtn" type="button" class="btn btn-primary flex-1">Run</button>
+        <button id="remarkCaptureBtn" type="button" class="btn btn-secondary">Re-mark</button>
+        <button id="cancelCaptureBtn" type="button" class="btn btn-ghost">Cancel</button>
+      </div>
+    </section>
+
+    <!-- Loading Overlay Card -->
+    <section class="card hidden" id="loadingSection">
+      <div class="loading-box">
+        <div class="spinner-lg"></div>
+        <h3 id="loadingTitle">Analyzing JD Screenshot...</h3>
+        <p id="loadingSubtitle" class="muted-text">Extracting email, job details, and drafting your application with
+          Gemini AI.</p>
+      </div>
+    </section>
+
+    <!-- Step 3: Generated Email Draft, Optimize, Submit & Cancel -->
+    <section class="card hidden" id="draftSection">
+      <div class="card-header-split">
+        <div class="card-header">
+          <span class="step-badge">3</span>
+          <h2>Review &amp; Send Email</h2>
+        </div>
+        <span id="modelUsedBadge" class="model-badge">Gemini AI</span>
+      </div>
+
+      <div class="jd-context-row">
+        <img id="draftThumbImg" class="jd-thumb" alt="JD Preview" />
+        <div class="jd-context-text">
+          <strong id="jdDetectedTitle">Job Application Draft</strong>
+          <p id="jdDetectedSummary" class="muted-text"></p>
+        </div>
+      </div>
+
+      <form id="emailDraftForm" class="form-stack" novalidate>
+        <div class="field-group">
+          <label for="senderEmailInput">Sender Email (From)</label>
+          <div class="input-with-action">
+            <input id="senderEmailInput" type="email" placeholder="Connect Gmail to autofill sender..." readonly />
+            <button id="inlineConnectBtn" type="button" class="btn btn-secondary btn-sm hidden">Connect</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="recipientEmailInput">
+            Recipient Email (To)
+            <span id="emailMissingHint" class="field-warn hidden">Not found in image — enter manually</span>
+          </label>
+          <input id="recipientEmailInput" type="email" placeholder="hr@company.com" required />
+        </div>
+
+        <div class="field-group">
+          <label for="subjectInput">Title / Subject</label>
+          <input id="subjectInput" type="text" placeholder="Application for Role - Name" required />
+        </div>
+
+        <div class="field-group">
+          <label for="bodyInput">Email Content</label>
+          <textarea id="bodyInput" rows="6" placeholder="Email body..." required></textarea>
+        </div>
+
+        <div class="attachment-bar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path
+              d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48">
+            </path>
+          </svg>
+          <span>Attached: <strong id="draftAttachmentName">resume.pdf</strong></span>
+        </div>
+
+        <!-- Optimize with Gemini AI -->
+        <div class="optimize-box">
+          <label for="optimizeInput">Optimize with Gemini AI</label>
+          <div class="optimize-row">
+            <input id="optimizeInput" type="text" placeholder="e.g. Make it shorter, highlight React experience..." />
+            <button id="optimizeBtn" type="button" class="btn btn-secondary">Optimize</button>
+          </div>
+          <div class="chip-row">
+            <button type="button" class="chip"
+              data-prompt="Make it shorter and more direct (under 75 words).">Shorter</button>
+            <button type="button" class="chip" data-prompt="Use a more formal and polished professional tone.">More
+              Formal</button>
+            <button type="button" class="chip"
+              data-prompt="Highlight my most relevant skills and projects for this role.">Highlight Skills</button>
+          </div>
+        </div>
+
+        <!-- Submit & Cancel -->
+        <div class="button-row footer-actions">
+          <button id="submitMailBtn" type="submit" class="btn btn-primary flex-1">Submit &amp; Send</button>
+          <button id="cancelMailBtn" type="button" class="btn btn-ghost">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Success View -->
+    <section class="card hidden" id="successSection">
+      <div class="success-box">
+        <div class="success-check">&#10003;</div>
+        <h3>Application Sent!</h3>
+        <p id="successDetail" class="muted-text"></p>
+        <button id="newApplicationBtn" type="button" class="btn btn-primary">Start Another Application</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settingsTitle">Extension Settings</h2>
+        <button id="closeSettingsBtn" type="button" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="field-group">
+          <label for="settingsOAuthClientId">Google OAuth Client ID (for Gmail API)</label>
+          <input id="settingsOAuthClientId" type="text" placeholder="xxxxx.apps.googleusercontent.com" />
+          <div class="info-box">
+            <div><strong>Extension ID:</strong> <code id="extIdCode"></code></div>
+            <div class="info-row">
+              <span><strong>Redirect URI:</strong> <code id="redirectUriCode"></code></span>
+              <button id="copySettingsUriBtn" type="button" class="btn btn-ghost btn-xs">Copy</button>
+            </div>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="settingsApiKey">
+            Gemini API Key
+            <button id="resetSettingsGeminiBtn" type="button" class="link-btn">Reset Default</button>
+          </label>
+          <div class="input-with-action">
+            <input id="settingsApiKey" type="password" placeholder="AIza..." />
+            <button id="toggleSettingsKeyBtn" type="button" class="btn btn-ghost btn-sm">Show</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="settingsModel">Preferred Gemini Model</label>
+          <input id="settingsModel" type="text" placeholder="gemini-3-flash" />
+          <span class="muted-text">Fallbacks: gemini-3.1-pro-preview, gemini-3.1-flash-lite-preview,
+            gemini-2.5-flash</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="disconnectGmailBtn" type="button" class="btn btn-ghost-danger btn-sm">Disconnect Gmail</button>
+        <div class="button-row">
+          <button id="cancelSettingsBtn" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+          <button id="saveSettingsBtn" type="button" class="btn btn-primary btn-sm">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../config.js"></script>
+  <script src="../lib/aja.js"></script>
+  <script src="../background/gemini.js"></script>
+  <script src="../lib/storage.js"></script>
+  <script src="../lib/resume-parser.js"></script>
+  <script src="../lib/gmail.js"></script>
+  <script src="popup.js"></script>
+</body>
+
+</html>
