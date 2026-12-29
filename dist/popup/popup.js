@@ -27,16 +27,6 @@
     alertText: document.getElementById('alertText'),
     alertClose: document.getElementById('alertClose'),
 
-    setupSection: document.getElementById('setupSection'),
-    setupForm: document.getElementById('setupForm'),
-    setupOAuthClientId: document.getElementById('setupOAuthClientId'),
-    setupRedirectUriCode: document.getElementById('setupRedirectUriCode'),
-    copySetupUriBtn: document.getElementById('copySetupUriBtn'),
-    setupApiKey: document.getElementById('setupApiKey'),
-    toggleSetupKeyBtn: document.getElementById('toggleSetupKeyBtn'),
-    resetSetupGeminiBtn: document.getElementById('resetSetupGeminiBtn'),
-    setupModel: document.getElementById('setupModel'),
-
     resumeSection: document.getElementById('resumeSection'),
     resumeEmptyState: document.getElementById('resumeEmptyState'),
     resumeFileInput: document.getElementById('resumeFileInput'),
@@ -96,10 +86,9 @@
     toggleSettingsKeyBtn: document.getElementById('toggleSettingsKeyBtn'),
     resetSettingsGeminiBtn: document.getElementById('resetSettingsGeminiBtn'),
     settingsModel: document.getElementById('settingsModel'),
-    settingsOAuthClientId: document.getElementById('settingsOAuthClientId'),
     extIdCode: document.getElementById('extIdCode'),
-    redirectUriCode: document.getElementById('redirectUriCode'),
-    copySettingsUriBtn: document.getElementById('copySettingsUriBtn'),
+    copyExtIdBtn: document.getElementById('copyExtIdBtn'),
+    manifestClientIdCode: document.getElementById('manifestClientIdCode'),
   };
 
   function showAlert(message, type = 'info') {
@@ -112,31 +101,6 @@
     els.alertText.textContent = '';
   }
 
-  function needsInitialSetup() {
-    const hasClientId = Boolean(state.settings?.oauthClientId || GmailHelper.isManifestOAuthConfigured());
-    return !hasClientId;
-  }
-
-  function renderSetupGate() {
-    const mustSetup = needsInitialSetup();
-    if (mustSetup) {
-      els.setupSection.classList.remove('hidden');
-      els.resumeSection.classList.add('hidden');
-      els.setupOAuthClientId.value = state.settings?.oauthClientId || '';
-      els.setupApiKey.value = state.settings?.apiKey || globalThis.AJA_CONFIG?.apiKey || '';
-      els.setupModel.value = state.settings?.model || globalThis.AJA_CONFIG?.model || 'gemini-3-flash';
-      els.setupRedirectUriCode.textContent = chrome.identity?.getRedirectURL
-        ? chrome.identity.getRedirectURL()
-        : 'N/A';
-      setActiveView('none');
-      return true;
-    }
-
-    els.setupSection.classList.add('hidden');
-    els.resumeSection.classList.remove('hidden');
-    return false;
-  }
-
   function setActiveView(viewName) {
     els.captureActionsSection.classList.add('hidden');
     els.markedPreviewSection.classList.add('hidden');
@@ -144,7 +108,7 @@
     els.draftSection.classList.add('hidden');
     els.successSection.classList.add('hidden');
 
-    if (needsInitialSetup() || !state.resume) return;
+    if (!state.resume) return;
 
     if (viewName === 'actions') {
       els.captureActionsSection.classList.remove('hidden');
@@ -212,6 +176,7 @@
     clearAlert();
     try {
       els.gmailStatusBtn.disabled = true;
+      els.inlineConnectBtn.disabled = true;
       els.gmailBtnLabel.textContent = 'Connecting...';
       const { profile } = await GmailHelper.connectGmail();
       state.senderInfo = profile;
@@ -222,6 +187,7 @@
       showAlert(error?.message || 'Failed to connect Gmail.', 'error');
     } finally {
       els.gmailStatusBtn.disabled = false;
+      els.inlineConnectBtn.disabled = false;
     }
   }
 
@@ -340,9 +306,9 @@
       const settings = await Storage.getSettings();
       const currentDraft = isOptimize
         ? {
-            subject: els.subjectInput.value.trim(),
-            body: els.bodyInput.value.trim(),
-          }
+          subject: els.subjectInput.value.trim(),
+          body: els.bodyInput.value.trim(),
+        }
         : null;
 
       const parts = buildAnalysisParts(imagePayload, state.resume, optimizationPrompt, currentDraft);
@@ -503,18 +469,17 @@
     setActiveView('actions');
   }
 
-  async function copyRedirectUri(buttonEl) {
-    const uri = chrome.identity?.getRedirectURL ? chrome.identity.getRedirectURL() : '';
-    if (!uri) return;
+  async function copyText(text, buttonEl) {
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(uri);
+      await navigator.clipboard.writeText(text);
       const original = buttonEl.textContent;
       buttonEl.textContent = 'Copied';
       setTimeout(() => {
         buttonEl.textContent = original;
       }, 1500);
     } catch (_err) {
-      showAlert(`Redirect URI: ${uri}`, 'info');
+      showAlert(text, 'info');
     }
   }
 
@@ -533,19 +498,13 @@
   async function openSettingsModal() {
     const settings = await Storage.getSettings();
     state.settings = settings;
-    const manifestClientId = chrome.runtime.getManifest().oauth2?.client_id || '';
+    const manifestClientId = chrome.runtime.getManifest().oauth2?.client_id || 'Not configured';
     els.settingsApiKey.value = settings.apiKey;
     els.settingsApiKey.type = 'password';
     els.toggleSettingsKeyBtn.textContent = 'Show';
     els.settingsModel.value = settings.model;
-    els.settingsOAuthClientId.value = settings.oauthClientId;
-    if (manifestClientId) {
-      els.settingsOAuthClientId.placeholder = manifestClientId;
-    }
     els.extIdCode.textContent = chrome.runtime.id;
-    els.redirectUriCode.textContent = chrome.identity?.getRedirectURL
-      ? chrome.identity.getRedirectURL()
-      : 'N/A';
+    els.manifestClientIdCode.textContent = manifestClientId;
     els.settingsModal.classList.remove('hidden');
   }
 
@@ -555,45 +514,6 @@
 
   function bindEvents() {
     els.alertClose.addEventListener('click', clearAlert);
-
-    // Step 0: Initial API & OAuth Setup
-    els.copySetupUriBtn.addEventListener('click', () => copyRedirectUri(els.copySetupUriBtn));
-    els.toggleSetupKeyBtn.addEventListener('click', () =>
-      toggleKeyVisibility(els.setupApiKey, els.toggleSetupKeyBtn),
-    );
-    els.resetSetupGeminiBtn.addEventListener('click', () =>
-      resetGeminiInputs(els.setupApiKey, els.setupModel),
-    );
-    els.setupForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      clearAlert();
-      const oauthClientId = els.setupOAuthClientId.value.trim();
-      if (!oauthClientId) {
-        showAlert('Please enter your Google OAuth Client ID for Gmail API.', 'error');
-        els.setupOAuthClientId.focus();
-        return;
-      }
-
-      const prevClientId = state.settings?.oauthClientId || '';
-      if (prevClientId && prevClientId !== oauthClientId) {
-        await GmailHelper.disconnectGmail();
-        state.senderInfo = null;
-        renderSenderStatus();
-      }
-
-      state.settings = await Storage.saveSettings({
-        oauthClientId,
-        apiKey: els.setupApiKey.value,
-        model: els.setupModel.value,
-      });
-
-      renderSetupGate();
-      renderResume();
-      if (state.resume) {
-        setActiveView('actions');
-      }
-      showAlert('API settings saved! Now upload your resume or connect Gmail.', 'success');
-    });
 
     els.gmailStatusBtn.addEventListener('click', handleConnectGmail);
     els.inlineConnectBtn.addEventListener('click', handleConnectGmail);
@@ -714,7 +634,7 @@
     els.settingsBtn.addEventListener('click', openSettingsModal);
     els.closeSettingsBtn.addEventListener('click', closeSettingsModal);
     els.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
-    els.copySettingsUriBtn.addEventListener('click', () => copyRedirectUri(els.copySettingsUriBtn));
+    els.copyExtIdBtn.addEventListener('click', () => copyText(chrome.runtime.id, els.copyExtIdBtn));
     els.toggleSettingsKeyBtn.addEventListener('click', () =>
       toggleKeyVisibility(els.settingsApiKey, els.toggleSettingsKeyBtn),
     );
@@ -722,27 +642,11 @@
       resetGeminiInputs(els.settingsApiKey, els.settingsModel),
     );
     els.saveSettingsBtn.addEventListener('click', async () => {
-      const prevClientId = state.settings?.oauthClientId || '';
-      const nextClientId = els.settingsOAuthClientId.value.trim();
-      if (prevClientId !== nextClientId) {
-        await GmailHelper.disconnectGmail();
-        state.senderInfo = null;
-        renderSenderStatus();
-      }
-
       state.settings = await Storage.saveSettings({
         apiKey: els.settingsApiKey.value,
         model: els.settingsModel.value,
-        oauthClientId: nextClientId,
       });
       closeSettingsModal();
-      const waitingSetup = renderSetupGate();
-      if (!waitingSetup) {
-        renderResume();
-        if (state.resume && els.draftSection.classList.contains('hidden')) {
-          setActiveView('actions');
-        }
-      }
       showAlert('Settings saved.', 'success');
     });
     els.disconnectGmailBtn.addEventListener('click', async () => {
@@ -786,18 +690,15 @@
     state.senderInfo = senderInfo;
 
     renderSenderStatus();
-    const waitingForSetup = renderSetupGate();
-    if (!waitingForSetup) {
-      renderResume();
-      if (state.resume) {
-        if (pendingCapture && pendingCapture.dataUrl) {
-          showCapturedPreview(pendingCapture);
-        } else {
-          setActiveView('actions');
-        }
+    renderResume();
+    if (state.resume) {
+      if (pendingCapture && pendingCapture.dataUrl) {
+        showCapturedPreview(pendingCapture);
+      } else {
+        setActiveView('actions');
       }
-      trySilentGmailConnect();
     }
+    trySilentGmailConnect();
   }
 
   init();

@@ -37,5 +37,12 @@
   },
   "background": {
     "service_worker": "background/service-worker.js"
+  },
+  "oauth2": {
+    "client_id": "165054785846-48i15tc6qm4h8e869rvvn6tppa8b0al9.apps.googleusercontent.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/gmail.send",
+      "https://www.googleapis.com/auth/userinfo.email"
+    ]
   }
 }

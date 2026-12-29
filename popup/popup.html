@@ -42,54 +42,6 @@
       <button id="alertClose" type="button" class="alert-close" aria-label="Dismiss">&times;</button>
     </div>
 
-    <!-- Step 0: First-Run API & OAuth Setup -->
-    <section class="card hidden" id="setupSection">
-      <div class="card-header">
-        <span class="step-badge">&#9881;</span>
-        <h2>Setup Gmail &amp; Gemini APIs</h2>
-      </div>
-      <p class="section-desc">
-        Enter your own Google OAuth 2.0 Client ID for Gmail sending. Gemini AI is pre-configured with a default key
-        (editable below).
-      </p>
-
-      <form id="setupForm" class="form-stack" novalidate>
-        <div class="field-group">
-          <label for="setupOAuthClientId">
-            Google OAuth Client ID (Required)
-            <span class="field-required">Gmail API</span>
-          </label>
-          <input id="setupOAuthClientId" type="text" placeholder="123456789-xxxx.apps.googleusercontent.com" required />
-          <div class="info-box">
-            <div class="info-row">
-              <span><strong>Redirect URI:</strong> <code id="setupRedirectUriCode"></code></span>
-              <button id="copySetupUriBtn" type="button" class="btn btn-ghost btn-xs">Copy</button>
-            </div>
-            <div class="muted-text">In Google Cloud Console, enable <strong>Gmail API</strong> and create a <strong>Web
-                application</strong> OAuth Client ID with this Authorized Redirect URI.</div>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <label for="setupApiKey">
-            Gemini API Key
-            <button id="resetSetupGeminiBtn" type="button" class="link-btn">Use Default</button>
-          </label>
-          <div class="input-with-action">
-            <input id="setupApiKey" type="password" placeholder="AIza..." />
-            <button id="toggleSetupKeyBtn" type="button" class="btn btn-ghost btn-sm">Show</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <label for="setupModel">Gemini Model</label>
-          <input id="setupModel" type="text" placeholder="gemini-3-flash" />
-        </div>
-
-        <button id="saveSetupBtn" type="submit" class="btn btn-primary">Save &amp; Continue</button>
-      </form>
-    </section>
-
     <!-- Step 1: Resume Upload / Stored Card -->
     <section class="card" id="resumeSection">
       <div class="card-header">
@@ -302,17 +254,6 @@
       </div>
       <div class="modal-body form-stack">
         <div class="field-group">
-          <label for="settingsOAuthClientId">Google OAuth Client ID (for Gmail API)</label>
-          <input id="settingsOAuthClientId" type="text" placeholder="xxxxx.apps.googleusercontent.com" />
-          <div class="info-box">
-            <div><strong>Extension ID:</strong> <code id="extIdCode"></code></div>
-            <div class="info-row">
-              <span><strong>Redirect URI:</strong> <code id="redirectUriCode"></code></span>
-              <button id="copySettingsUriBtn" type="button" class="btn btn-ghost btn-xs">Copy</button>
-            </div>
-          </div>
-        </div>
-        <div class="field-group">
           <label for="settingsApiKey">
             Gemini API Key
             <button id="resetSettingsGeminiBtn" type="button" class="link-btn">Reset Default</button>
@@ -327,6 +268,16 @@
           <input id="settingsModel" type="text" placeholder="gemini-3-flash" />
           <span class="muted-text">Fallbacks: gemini-3.1-pro-preview, gemini-3.1-flash-lite-preview,
             gemini-2.5-flash</span>
+        </div>
+        <div class="field-group">
+          <label>Chrome Extension OAuth (from <code>manifest.json</code>)</label>
+          <div class="info-box">
+            <div class="info-row">
+              <span><strong>Extension ID:</strong> <code id="extIdCode"></code></span>
+              <button id="copyExtIdBtn" type="button" class="btn btn-ghost btn-xs">Copy</button>
+            </div>
+            <div><strong>Client ID:</strong> <code id="manifestClientIdCode"></code></div>
+          </div>
         </div>
       </div>
       <div class="modal-footer">

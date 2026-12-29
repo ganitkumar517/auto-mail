@@ -277,9 +277,11 @@ body.full-width {
 }
 
 .btn-xs {
-  padding: 2px 7px;
+  padding: 3px 8px;
   font-size: 11px;
   border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .link-btn {
